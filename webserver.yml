@@ -1,0 +1,162 @@
+---
+- name: Configure web server with Nginx
+  hosts: webservers
+  become: yes
+  
+  tasks:
+    - name: Update system packages (yum update)
+      yum:
+        name: '*'
+        state: latest
+        update_cache: yes
+      register: yum_update
+      
+    - name: Display update results
+      debug:
+        msg: "System packages updated successfully"
+      when: yum_update.changed
+    
+    - name: Install Nginx
+      yum:
+        name: nginx
+        state: present
+        
+    - name: Start and enable Nginx service
+      systemd:
+        name: nginx
+        state: started
+        enabled: yes
+        
+    - name: Create custom HTML file
+      copy:
+        content: |
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+              <meta charset="UTF-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <title>Welcome to My EC2 Server</title>
+              <style>
+                  body {
+                      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                      margin: 0;
+                      padding: 0;
+                      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                      display: flex;
+                      justify-content: center;
+                      align-items: center;
+                      min-height: 100vh;
+                      color: #333;
+                  }
+                  .container {
+                      background: white;
+                      padding: 3rem;
+                      border-radius: 20px;
+                      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+                      text-align: center;
+                      max-width: 600px;
+                      margin: 2rem;
+                  }
+                  h1 {
+                      color: #667eea;
+                      margin-bottom: 1rem;
+                      font-size: 2.5rem;
+                  }
+                  .success {
+                      color: #10b981;
+                      font-size: 1.2rem;
+                      margin: 1.5rem 0;
+                  }
+                  .info {
+                      background: #f3f4f6;
+                      padding: 1.5rem;
+                      border-radius: 10px;
+                      margin: 1.5rem 0;
+                      text-align: left;
+                  }
+                  .info h3 {
+                      margin-top: 0;
+                      color: #667eea;
+                  }
+                  .info p {
+                      margin: 0.5rem 0;
+                      line-height: 1.6;
+                  }
+                  .badge {
+                      display: inline-block;
+                      background: #667eea;
+                      color: white;
+                      padding: 0.5rem 1rem;
+                      border-radius: 20px;
+                      margin: 0.5rem;
+                      font-size: 0.9rem;
+                  }
+                  .footer {
+                      margin-top: 2rem;
+                      color: #666;
+                      font-size: 0.9rem;
+                  }
+              </style>
+          </head>
+          <body>
+              <div class="container">
+                  <h1>🚀 Server is Live!</h1>
+                  <p class="success">✅ Nginx is running successfully</p>
+                  
+                  <div class="info">
+                      <h3>Deployment Info</h3>
+                      <p><strong>Server:</strong> AWS EC2 t3.micro</p>
+                      <p><strong>Region:</strong> us-east-1</p>
+                      <p><strong>Web Server:</strong> Nginx</p>
+                      <p><strong>OS:</strong> Amazon Linux 2023</p>
+                      <p><strong>Deployed via:</strong> Terraform + Ansible</p>
+                  </div>
+                  
+                  <div>
+                      <span class="badge">Terraform</span>
+                      <span class="badge">Ansible</span>
+                      <span class="badge">Nginx</span>
+                      <span class="badge">AWS EC2</span>
+                  </div>
+                  
+                  <div class="footer">
+                      <p>Provisioned with infrastructure as code</p>
+                  </div>
+              </div>
+          </body>
+          </html>
+        dest: /usr/share/nginx/html/index.html
+        owner: nginx
+        group: nginx
+        mode: '0644'
+        
+    - name: Ensure Nginx is serving on port 80
+      lineinfile:
+        path: /etc/nginx/nginx.conf
+        regexp: '^\s*listen\s+80'
+        line: '        listen       80;'
+        state: present
+      notify: Restart Nginx
+      
+    - name: Get server status
+      command: systemctl is-active nginx
+      register: nginx_status
+      changed_when: false
+      
+    - name: Display success message
+      debug:
+        msg: 
+          - "==================================================="
+          - "✅ Web server configuration completed successfully!"
+          - "==================================================="
+          - "Nginx status: {{ nginx_status.stdout }}"
+          - "You can now access your server at:"
+          - "http://{{ ansible_host }}"
+          - "==================================================="
+          
+  handlers:
+    - name: Restart Nginx
+      systemd:
+        name: nginx
+        state: restarted
+
